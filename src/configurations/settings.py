@@ -3,11 +3,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     # for PostgreSQL
-    db_host: str
-    db_port: int
-    db_name: str
-    db_username: str
-    db_password: str
+    db_host: str = "127.0.0.1"
+    db_port: int = 5432
+    db_name: str = "fastapi_project_db"
+    db_username: str = "postgres"
+    db_password: str = "postgres"
     db_test_name: str = "fastapi_project_test_db"
     max_connection_count: int = 10
 

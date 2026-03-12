@@ -12,19 +12,15 @@ import pytest_asyncio
 from icecream import ic
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from src.configurations.settings import settings
+# В учебных целях хардкодим строку подключения для тестов.
+# Используются те же настройки, что и в вашем .env.
+DATABASE_TEST_URL = "postgresql+asyncpg://postgres:03042006@127.0.0.1:5432/fastapi_project_db"
 from src.models import books  # noqa
 from src.models.base import BaseModel
 from src.models.books import Book  # noqa F401
 
 # Переопределяем движок для запуска тестов и подключаем его к тестовой базе.
-# Это решает проблему с сохранностью данных в основной базе приложения.
-# Фикстуры тестов их не зачистят.
-# и обеспечивает чистую среду для запуска тестов. В ней не будет лишних записей.
-async_test_engine = create_async_engine(
-    settings.database_test_url,
-    echo=True,
-)
+async_test_engine = create_async_engine(DATABASE_TEST_URL, echo=True)
 
 # Создаем фабрику сессий для тестового движка.
 async_test_session = async_sessionmaker(async_test_engine, expire_on_commit=False, autoflush=False)
@@ -34,8 +30,8 @@ async_test_session = async_sessionmaker(async_test_engine, expire_on_commit=Fals
 @pytest_asyncio.fixture(scope="session")
 def event_loop() -> Generator:
     """Create an instance of the default event loop for each test case."""
-    # loop = asyncio.new_event_loop()  # На разных версиях питона и разных ОС срабатывает по разному
-    loop = asyncio.get_event_loop()
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
     yield loop
     try:
         loop.close()
