@@ -44,7 +44,7 @@ async def test_create_book_with_old_year(async_client):
     }
     response = await async_client.post(f"{API_V1_URL_PREFIX}/", json=data)
 
-    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 # Тест на ручку получения списка книг

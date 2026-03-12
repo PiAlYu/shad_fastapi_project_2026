@@ -34,6 +34,7 @@ class BookService:
 
         if book:
             await self.session.delete(book)
+            await self.session.flush()
             return True
 
         else:

@@ -14,7 +14,7 @@ __all__ = [
 class BaseSeller(BaseModel):
     first_name: str
     last_name: str
-    email: EmailStr
+    e_mail: EmailStr
 
 
 class IncomingSeller(BaseSeller):

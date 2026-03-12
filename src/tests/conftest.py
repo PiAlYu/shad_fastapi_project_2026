@@ -10,12 +10,15 @@ import httpx
 import pytest
 import pytest_asyncio
 from icecream import ic
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.engine import make_url
+from src.configurations.settings import settings
 
 # В учебных целях хардкодим строку подключения для тестов.
 # Используются те же настройки, что и в вашем .env.
-DATABASE_TEST_URL = "postgresql+asyncpg://postgres:03042006@127.0.0.1:5432/fastapi_project_db"
-from src.models import books  # noqa
+DATABASE_TEST_URL = settings.database_test_url
+from src.models import books, sellers  # noqa
 from src.models.base import BaseModel
 from src.models.books import Book  # noqa F401
 
@@ -24,6 +27,24 @@ async_test_engine = create_async_engine(DATABASE_TEST_URL, echo=True)
 
 # Создаем фабрику сессий для тестового движка.
 async_test_session = async_sessionmaker(async_test_engine, expire_on_commit=False, autoflush=False)
+
+
+@pytest_asyncio.fixture(scope="session", autouse=True)
+async def ensure_test_database():
+    test_db_url = make_url(DATABASE_TEST_URL)
+    admin_db_url = test_db_url.set(database="postgres")
+    admin_engine = create_async_engine(admin_db_url, isolation_level="AUTOCOMMIT")
+
+    async with admin_engine.connect() as connection:
+        exists = await connection.scalar(
+            text("SELECT 1 FROM pg_database WHERE datname = :db_name"),
+            {"db_name": test_db_url.database},
+        )
+        if not exists:
+            safe_db_name = str(test_db_url.database).replace('"', '""')
+            await connection.execute(text(f'CREATE DATABASE "{safe_db_name}"'))
+
+    await admin_engine.dispose()
 
 
 # Получаем цикл событий для асинхорнного потока выполнения задач.
@@ -41,7 +62,7 @@ def event_loop() -> Generator:
 
 # Создаем таблицы в тестовой БД. Предварительно удаляя старые.
 @pytest_asyncio.fixture(scope="session", autouse=True)
-async def create_tables() -> None:
+async def create_tables(ensure_test_database) -> None:
     """Create tables in DB."""
     async with async_test_engine.begin() as connection:
         await connection.run_sync(BaseModel.metadata.drop_all)
