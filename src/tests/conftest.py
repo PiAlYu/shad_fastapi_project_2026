@@ -10,32 +10,49 @@ import httpx
 import pytest
 import pytest_asyncio
 from icecream import ic
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-
+from sqlalchemy.engine import make_url
 from src.configurations.settings import settings
-from src.models import books  # noqa
+
+# В учебных целях хардкодим строку подключения для тестов.
+# Используются те же настройки, что и в вашем .env.
+DATABASE_TEST_URL = settings.database_test_url
+from src.models import books, sellers  # noqa
 from src.models.base import BaseModel
 from src.models.books import Book  # noqa F401
 
 # Переопределяем движок для запуска тестов и подключаем его к тестовой базе.
-# Это решает проблему с сохранностью данных в основной базе приложения.
-# Фикстуры тестов их не зачистят.
-# и обеспечивает чистую среду для запуска тестов. В ней не будет лишних записей.
-async_test_engine = create_async_engine(
-    settings.database_test_url,
-    echo=True,
-)
+async_test_engine = create_async_engine(DATABASE_TEST_URL, echo=True)
 
 # Создаем фабрику сессий для тестового движка.
 async_test_session = async_sessionmaker(async_test_engine, expire_on_commit=False, autoflush=False)
+
+
+@pytest_asyncio.fixture(scope="session", autouse=True)
+async def ensure_test_database():
+    test_db_url = make_url(DATABASE_TEST_URL)
+    admin_db_url = test_db_url.set(database="postgres")
+    admin_engine = create_async_engine(admin_db_url, isolation_level="AUTOCOMMIT")
+
+    async with admin_engine.connect() as connection:
+        exists = await connection.scalar(
+            text("SELECT 1 FROM pg_database WHERE datname = :db_name"),
+            {"db_name": test_db_url.database},
+        )
+        if not exists:
+            safe_db_name = str(test_db_url.database).replace('"', '""')
+            await connection.execute(text(f'CREATE DATABASE "{safe_db_name}"'))
+
+    await admin_engine.dispose()
 
 
 # Получаем цикл событий для асинхорнного потока выполнения задач.
 @pytest_asyncio.fixture(scope="session")
 def event_loop() -> Generator:
     """Create an instance of the default event loop for each test case."""
-    # loop = asyncio.new_event_loop()  # На разных версиях питона и разных ОС срабатывает по разному
-    loop = asyncio.get_event_loop()
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
     yield loop
     try:
         loop.close()
@@ -45,7 +62,7 @@ def event_loop() -> Generator:
 
 # Создаем таблицы в тестовой БД. Предварительно удаляя старые.
 @pytest_asyncio.fixture(scope="session", autouse=True)
-async def create_tables() -> None:
+async def create_tables(ensure_test_database) -> None:
     """Create tables in DB."""
     async with async_test_engine.begin() as connection:
         await connection.run_sync(BaseModel.metadata.drop_all)

@@ -1,5 +1,5 @@
-from sqlalchemy import String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import ForeignKey, String
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import BaseModel
 
@@ -19,3 +19,11 @@ class Book(BaseModel):
     author: Mapped[str] = mapped_column(String(50), nullable=False)
     year: Mapped[int] = mapped_column(nullable=True)
     pages: Mapped[int]
+    seller_id: Mapped[int | None] = mapped_column(
+        ForeignKey("sellers.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    seller: Mapped["Seller"] = relationship(
+        "Seller",
+        back_populates="books",
+    )

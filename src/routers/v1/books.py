@@ -12,20 +12,25 @@ books_router = APIRouter(prefix="/books", tags=["books"])
 DBSession = Annotated[AsyncSession, Depends(get_async_session)]
 
 
-@books_router.get("/", response_model=ReturnedAllBooks)
+@books_router.get("/", response_model=ReturnedAllBooks, response_model_exclude_none=True)
 async def get_all_books(session: DBSession):
     books = await BookService(session).get_all_books()
     return {"books": books}
 
 
-@books_router.post("/", response_model=ReturnedBook, status_code=status.HTTP_201_CREATED)
+@books_router.post(
+    "/",
+    response_model=ReturnedBook,
+    status_code=status.HTTP_201_CREATED,
+    response_model_exclude_none=True,
+)
 async def create_book(book: IncomingBook, session: DBSession):
     new_book = await BookService(session).add_book(book)
 
     return new_book
 
 
-@books_router.get("/{book_id}", response_model=ReturnedBook)
+@books_router.get("/{book_id}", response_model=ReturnedBook, response_model_exclude_none=True)
 async def get_single_book(book_id: int, session: DBSession):
     book = await BookService(session).get_single_book(book_id)
 
@@ -44,7 +49,7 @@ async def delete_book(book_id: int, session: DBSession):
         return Response(status_code=status.HTTP_404_NOT_FOUND)
 
 
-@books_router.put("/{book_id}", response_model=ReturnedBook)
+@books_router.put("/{book_id}", response_model=ReturnedBook, response_model_exclude_none=True)
 async def update_book(book_id: int, new_book_data: ReturnedBook, session: DBSession):
 
     updated_book = await BookService(session).update_book(book_id, new_book_data)
@@ -55,7 +60,7 @@ async def update_book(book_id: int, new_book_data: ReturnedBook, session: DBSess
     return updated_book
 
 
-@books_router.patch("/{book_id}", response_model=ReturnedBook)
+@books_router.patch("/{book_id}", response_model=ReturnedBook, response_model_exclude_none=True)
 async def patch_book(book_id: int, patched_book: PatchBook, session: DBSession):
     book = await BookService(session).partial_update_book(book_id, patched_book)
 
